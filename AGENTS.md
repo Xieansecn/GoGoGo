@@ -4,11 +4,11 @@
 
 ## 项目概览
 
-- **影梭（VirtGO / GoGoGo）**：Android 位置模拟应用，支持地图选点、位置搜索、坐标输入、线路移动与悬浮摇杆。
+- **影梭（GoGoGo）**：Android 位置模拟应用，支持地图选点、位置搜索、坐标输入、历史记录、轨迹模拟与悬浮摇杆。
 - 包名 / applicationId：`com.yingsuo.gogogo`；应用显示名：`影梭`（`app/src/main/res/values/strings.xml`）。
 - 单模块 Android 工程：`:app`（`settings.gradle`）。
 - 语言与工具链：Java 11、Gradle Wrapper、AGP 8.12.1。
-- SDK：`compileSdk = 32`、`targetSdk = 32`、`minSdk = 27`；仅打包 `arm64-v8a`。
+- SDK：`compileSdk = 34`、`targetSdk = 34`、`minSdk = 27`；仅打包 `arm64-v8a`。
 - 主要依赖：Baidu LBS（`app/libs/BaiduLBS_Android.jar`）、OkHttp、xLog、Markwon、AndroidX / Material。
 - 许可证：GPL-3.0-only。
 
@@ -17,11 +17,12 @@
 ```
 app/                         应用模块
   src/main/java/com/yingsuo/
-    gogogo/                  界面与入口（WelcomeActivity、MainActivity 等）
+    gogogo/                  界面与入口（WelcomeActivity、MainActivity、RouteActivity 等）
     service/ServiceGo.java   位置模拟前台服务
+    route/                   轨迹数据模型与纯 Java 轨迹引擎（RouteEngine 等）
     joystick/                悬浮摇杆视图
-    database/                位置与搜索历史存储
-    utils/                   地图、通用与分享工具
+    database/                位置、搜索历史与轨迹存储
+    utils/                   地图、通用、系统兼容与分享工具
   src/main/res/              布局、字符串、图标等资源
   src/test/、src/androidTest/ 测试
   libs/                      百度地图等本地 jar
@@ -75,7 +76,8 @@ Windows 使用 `gradlew.bat`，其他平台使用 `./gradlew`。
 - `README.en.md` 是英文入口，内容从简并链接回中文主文档。
 - `docs/README.md` 是文档索引；新增文档放在 `docs/` 下并在此登记。
 - 文档图片统一放在 `docs/images/`，引用使用相对路径（如 `docs/images/xxx.png`）。
-- 整理或修改文档时保留原意，不虚构功能、版本或支持范围；事实性内容以仓库中的配置与代码为准。
+- 整理或修改文档时保留原意，不虚构功能、版本或支持范围；事实性内容以仓库中的配置与代码为准，禁止保留未在当前源码中实现的功能描述。
+- 新增/删改功能、调整 SDK 版本或修改权限与服务声明时，须同步更新 `README.md`、`docs/README.md` 与 `AGENTS.md`。
 - `SECURITY.md` 描述漏洞报告流程与支持版本；`CODE_OF_CONDUCT.md` 为社区行为准则。
 
 ## 提交与协作

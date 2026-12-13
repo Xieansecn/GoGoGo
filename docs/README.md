@@ -15,19 +15,20 @@
 
 ## 图片资源
 
-`images/` 存放 README 与文档引用的图片：
+`images/` 存放 README 与文档使用的图片资源：
 
-| 文件 | 用途 |
-| --- | --- |
-| `feature-overview.png` | 位置、线路与运行控制功能概览 |
-| `route-workflow.png` | 线路编辑与移动流程 |
-| `quick-start.png` | 首次使用的权限与启动步骤 |
-| `LOGO.png` | 应用标识 |
-
-历史文档图片（`gps.png`、`joystick.jpg`、`map.jpg`、`network.png`、`passive.png`、`search_history.jpg`）保留在此目录，供旧版说明或后续文档复用。
+| 文件 | 状态 | 用途 |
+| --- | --- | --- |
+| `map.jpg` | 当前使用 | `README.md` 地图主界面展示 |
+| `joystick.jpg` | 当前使用 | `README.md` 悬浮摇杆展示 |
+| `quick-start.png` | 当前使用 | `README.md` 首次使用权限与启动步骤 |
+| `LOGO.png` | 当前使用 | `README.en.md` 应用标识 |
+| `gps.png`、`network.png`、`passive.png`、`search_history.jpg` | 历史保留 | 旧版文档截图留存 |
+| `feature-overview.png`、`route-workflow.png` | 历史保留 | 历史概念图留存，当前代码未包含对应线路等功能，主文档未引用 |
 
 ## 维护约定
 
 - 新增文档放在本目录，并在上表登记。
 - 图片统一存放在 `images/`，文档中使用相对路径引用。
-- 修改文档时保留原意，不虚构功能、版本或支持范围。
+- 修改文档时保留原意，不虚构功能、版本或支持范围；事实性内容以仓库当前代码与配置为准。
+- 每次新增/删改功能，或调整 SDK 版本、权限声明及服务配置时，须同步检查并更新 `README.md`、`docs/README.md` 与 `AGENTS.md`，避免文档与源码脱节。
