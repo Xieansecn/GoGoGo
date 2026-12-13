@@ -39,6 +39,9 @@ public class RockerView extends View {
     private Bitmap mRockerBitmap = null;
     private boolean isAuto = false;
     private boolean isClick = false;
+    private boolean isRouteMode = false;
+    private float mLastRouteBearing = 0f;
+    private boolean mLastRouteMoving = false;
 
     private RockerViewClickListener mListener;
     private final Context mContext;
@@ -83,21 +86,22 @@ public class RockerView extends View {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
 
-        if (dstRect == null) {      // 只需要测量一次即可
-            int size = getMeasuredWidth();
+        int size = getMeasuredWidth();
+        if (size > 0) {
             setMeasuredDimension(size, size);
-
-            innerCenterX = (float)size / 2;
-            innerCenterY = (float)size / 2;
-            viewCenterX = (float)size / 2;
-            viewCenterY = (float)size / 2;
-            outerCircleRadius = size / 2;
-            innerCircleRadius = size / 5;
-            dstRect = new Rect(
-                    (int) (innerCenterX - mRockerBitmap.getWidth()),
-                    (int) (innerCenterY - mRockerBitmap.getHeight()),
-                    (int) (innerCenterX + mRockerBitmap.getWidth()),
-                    (int) (innerCenterY + mRockerBitmap.getHeight()));
+            if (outerCircleRadius != size / 2) {
+                viewCenterX = (float) size / 2;
+                viewCenterY = (float) size / 2;
+                outerCircleRadius = size / 2;
+                innerCircleRadius = size / 5;
+                if (isRouteMode) {
+                    applyRouteCenterPosition(mLastRouteBearing, mLastRouteMoving);
+                } else {
+                    innerCenterX = viewCenterX;
+                    innerCenterY = viewCenterY;
+                }
+                updateDstRect();
+            }
         }
     }
 
@@ -108,7 +112,9 @@ public class RockerView extends View {
         canvas.drawCircle(viewCenterX, viewCenterY, outerCircleRadius, outerCirclePaint);
         /* 摇杆的控制部分由两部分组成 */
         canvas.drawCircle(innerCenterX, innerCenterY, innerCircleRadius, innerCirclePaint);
-        canvas.drawBitmap(mRockerBitmap, srcRect, dstRect, innerIconPaint);
+        if (mRockerBitmap != null && srcRect != null && dstRect != null) {
+            canvas.drawBitmap(mRockerBitmap, srcRect, dstRect, innerIconPaint);
+        }
     }
 
     @Override
@@ -124,6 +130,9 @@ public class RockerView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (isRouteMode) {
+            return true;
+        }
         switch (event.getAction()) {
             case MotionEvent.ACTION_DOWN:
                 /* 如果初始点击位置 不再内圆中,返回 false 将不再继续处理后续事件 */
@@ -169,11 +178,7 @@ public class RockerView extends View {
             innerCenterY = (y-viewCenterY)*innerDistance/distance + viewCenterY;
         }
 
-        dstRect = new Rect(
-                (int) (innerCenterX - mRockerBitmap.getWidth()),
-                (int) (innerCenterY - mRockerBitmap.getHeight()),
-                (int) (innerCenterX + mRockerBitmap.getWidth()),
-                (int) (innerCenterY + mRockerBitmap.getHeight()));
+        updateDstRect();
 
         invalidate();
         double angle = Math.toDegrees(Math.atan2((innerCenterX - viewCenterX), (innerCenterY-viewCenterY))) - 90;
@@ -207,27 +212,80 @@ public class RockerView extends View {
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), mMatrix,true);
     }
 
-    private void toggleLockCtrl() {
-        Bitmap bitmap;
-
-        isAuto = !isAuto;
-
-        if (isAuto) {
-            bitmap = getBitmap(getContext(), R.drawable.ic_lock_close);
-        } else {
-            bitmap = getBitmap(getContext(), R.drawable.ic_lock_open);
-        }
-        
+    private void updateCenterIcon(int drawableId) {
+        Bitmap bitmap = getBitmap(getContext(), drawableId);
         if (mRockerBitmap != null) {
             mRockerBitmap.recycle();
         }
         mRockerBitmap = scaleBitmap(bitmap);
+        srcRect = new Rect(0, 0, mRockerBitmap.getWidth(), mRockerBitmap.getHeight());
+        updateDstRect();
+    }
 
+    private void updateDstRect() {
+        if (mRockerBitmap == null || outerCircleRadius <= 0 || innerCircleRadius <= 0) {
+            return;
+        }
+        int halfIcon = Math.round(innerCircleRadius * 0.68f);
         dstRect = new Rect(
-                (int) (innerCenterX - mRockerBitmap.getWidth()),
-                (int) (innerCenterY - mRockerBitmap.getHeight()),
-                (int) (innerCenterX + mRockerBitmap.getWidth()),
-                (int) (innerCenterY + mRockerBitmap.getHeight()));
+                Math.round(innerCenterX - halfIcon),
+                Math.round(innerCenterY - halfIcon),
+                Math.round(innerCenterX + halfIcon),
+                Math.round(innerCenterY + halfIcon));
+    }
+
+    /**
+     * 切换轨迹模式：中心图标更换为蓝色十字箭头并禁止手动摇杆操作。
+     */
+    public void setRouteMode(boolean enabled) {
+        if (this.isRouteMode == enabled) {
+            return;
+        }
+        this.isRouteMode = enabled;
+        this.isClick = false;
+        this.mLastRouteBearing = 0f;
+        this.mLastRouteMoving = false;
+        if (outerCircleRadius > 0) {
+            innerCenterX = viewCenterX;
+            innerCenterY = viewCenterY;
+        }
+        if (enabled) {
+            updateCenterIcon(R.drawable.ic_route_cross_blue);
+        } else {
+            updateCenterIcon(isAuto ? R.drawable.ic_lock_close : R.drawable.ic_lock_open);
+        }
+        invalidate();
+    }
+
+    /**
+     * 轨迹模式下根据真实方位角（正北 0°，顺时针 0~360°）映射摇杆偏移方向。
+     */
+    public void updateRouteDirection(float bearingDegrees, boolean moving) {
+        mLastRouteBearing = bearingDegrees;
+        mLastRouteMoving = moving;
+        if (!isRouteMode || outerCircleRadius <= 0) {
+            return;
+        }
+        applyRouteCenterPosition(bearingDegrees, moving);
+        updateDstRect();
+        invalidate();
+    }
+
+    private void applyRouteCenterPosition(float bearingDegrees, boolean moving) {
+        if (moving) {
+            double rad = Math.toRadians(bearingDegrees);
+            float maxOffset = Math.max(0f, outerCircleRadius - innerCircleRadius);
+            innerCenterX = viewCenterX + (float) (maxOffset * Math.sin(rad));
+            innerCenterY = viewCenterY - (float) (maxOffset * Math.cos(rad));
+        } else {
+            innerCenterX = viewCenterX;
+            innerCenterY = viewCenterY;
+        }
+    }
+
+    private void toggleLockCtrl() {
+        isAuto = !isAuto;
+        updateCenterIcon(isAuto ? R.drawable.ic_lock_close : R.drawable.ic_lock_open);
     }
 
     public void setListener(RockerViewClickListener mListener) {

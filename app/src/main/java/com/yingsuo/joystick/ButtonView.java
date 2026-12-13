@@ -10,6 +10,7 @@ import com.yingsuo.gogogo.R;
 
 public class ButtonView extends LinearLayout {
     private ButtonViewClickListener mListener;
+    private boolean isRouteMode = false;
     private boolean isCenter = true;
     private ImageButton btnCenter;
     private boolean isNorth;
@@ -426,6 +427,61 @@ public class ButtonView extends LinearLayout {
                 }
             }
         });
+    }
+
+    /**
+     * 切换轨迹模式：方向键变灰且不可点击，中心改为蓝色十字并禁止点击。
+     */
+    public void setRouteMode(boolean enabled) {
+        if (this.isRouteMode == enabled) {
+            return;
+        }
+        this.isRouteMode = enabled;
+        ImageButton[] dirButtons = {
+                btnNorth, btnSouth, btnWest, btnEast,
+                btnEastNorth, btnEastSouth, btnWestNorth, btnWestSouth
+        };
+
+        if (enabled) {
+            isNorth = false;
+            isSouth = false;
+            isWest = false;
+            isEast = false;
+            isEastNorth = false;
+            isEastSouth = false;
+            isWestNorth = false;
+            isWestSouth = false;
+            int grayColor = getResources().getColor(R.color.gray, mContext.getTheme());
+            for (ImageButton btn : dirButtons) {
+                btn.setColorFilter(grayColor);
+                btn.setAlpha(0.45f);
+                btn.setEnabled(false);
+                btn.setClickable(false);
+            }
+            btnCenter.setImageResource(R.drawable.ic_route_cross_blue);
+            btnCenter.clearColorFilter();
+            btnCenter.setAlpha(1.0f);
+            btnCenter.setEnabled(false);
+            btnCenter.setClickable(false);
+        } else {
+            int blackColor = getResources().getColor(R.color.black, mContext.getTheme());
+            for (ImageButton btn : dirButtons) {
+                btn.setColorFilter(blackColor);
+                btn.setAlpha(1.0f);
+                btn.setEnabled(true);
+                btn.setClickable(true);
+            }
+            btnCenter.setEnabled(true);
+            btnCenter.setClickable(true);
+            btnCenter.setAlpha(1.0f);
+            if (isCenter) {
+                btnCenter.setImageResource(R.drawable.ic_lock_close);
+                btnCenter.setColorFilter(getResources().getColor(R.color.colorAccent, mContext.getTheme()));
+            } else {
+                btnCenter.setImageResource(R.drawable.ic_lock_open);
+                btnCenter.setColorFilter(blackColor);
+            }
+        }
     }
 
     public void setListener(ButtonViewClickListener mListener) {

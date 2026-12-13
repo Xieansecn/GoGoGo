@@ -31,6 +31,7 @@ import com.baidu.mapapi.map.MapStatusUpdateFactory;
 import com.baidu.mapapi.map.MapView;
 import com.baidu.mapapi.map.MarkerOptions;
 import com.baidu.mapapi.map.MyLocationData;
+import com.baidu.mapapi.map.PolylineOptions;
 import com.baidu.mapapi.model.LatLng;
 import com.baidu.mapapi.search.sug.SuggestionSearch;
 import com.baidu.mapapi.search.sug.SuggestionSearchOption;
@@ -38,6 +39,7 @@ import com.yingsuo.database.DataBaseHistoryLocation;
 import com.yingsuo.gogogo.HistoryActivity;
 import com.yingsuo.gogogo.MainActivity;
 import com.yingsuo.gogogo.R;
+import com.yingsuo.route.RoutePoint;
 import com.yingsuo.utils.GoUtils;
 import com.yingsuo.utils.MapUtils;
 
@@ -69,6 +71,8 @@ public class JoyStick extends View {
 
     // 移动
     private View mJoystickLayout;
+    private RockerView mRockerView;
+    private ButtonView mButtonView;
     private GoUtils.TimeCount mTimer;
     private boolean isMove;
     private double mSpeed = 1.2;        /* 默认的速度，单位 m/s */
@@ -78,6 +82,11 @@ public class JoyStick extends View {
     private double disLng = 0;
     private double disLat = 0;
     private final SharedPreferences sharedPreferences;
+    /* 轨迹映射相关 */
+    private boolean isRouteMode = false;
+    private final List<LatLng> mRouteBdPoints = new ArrayList<>();
+    private float mCurBearing = 0f;
+    private long mLastMapUpdateMs = 0L;
     /* 历史记录悬浮窗相关 */
     private FrameLayout mHistoryLayout;
     private final List<Map<String, Object>> mAllRecord = new ArrayList<> ();
@@ -299,77 +308,151 @@ public class JoyStick extends View {
         btnWalk = mJoystickLayout.findViewById(R.id.joystick_walk);
         btnWalk.setOnClickListener(v -> {
             if (!isWalk) {
-                btnWalk.setColorFilter(getResources().getColor(R.color.colorAccent, mContext.getTheme()));
-                isWalk = true;
-                btnRun.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                isRun = false;
-                btnBike.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                isBike = false;
-                try {
-                    mSpeed = Double.parseDouble(sharedPreferences.getString("setting_walk", getResources().getString(R.string.setting_walk_default)));
-                } catch (NumberFormatException e) {  // GOOD: The exception is caught.
-                    mSpeed = 1.2;
+                setSpeedPreset(true, false, false);
+                mSpeed = getConfiguredSpeed("setting_walk", R.string.setting_walk_default, 1.2);
+                if (mListener != null) {
+                    mListener.onSpeedChanged(mSpeed);
                 }
             }
         });
         /* 默认为步行 */
-        isWalk = true;
-        btnWalk.setColorFilter(getResources().getColor(R.color.colorAccent, mContext.getTheme()));
+        setSpeedPreset(true, false, false);
         /* 跑步按键的点击处理 */
-        isRun = false;
         btnRun = mJoystickLayout.findViewById(R.id.joystick_run);
         btnRun.setOnClickListener(v -> {
             if (!isRun) {
-                btnRun.setColorFilter(getResources().getColor(R.color.colorAccent, mContext.getTheme()));
-                isRun = true;
-                btnWalk.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                isWalk = false;
-                btnBike.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                isBike = false;
-                try {
-                    mSpeed = Double.parseDouble(sharedPreferences.getString("setting_run", getResources().getString(R.string.setting_run_default)));
-                } catch (NumberFormatException e) {  // GOOD: The exception is caught.
-                    mSpeed = 3.6;
+                setSpeedPreset(false, true, false);
+                mSpeed = getConfiguredSpeed("setting_run", R.string.setting_run_default, 3.6);
+                if (mListener != null) {
+                    mListener.onSpeedChanged(mSpeed);
                 }
             }
         });
         /* 自行车按键的点击处理 */
-        isBike = false;
         btnBike = mJoystickLayout.findViewById(R.id.joystick_bike);
         btnBike.setOnClickListener(v -> {
             if (!isBike) {
-                btnBike.setColorFilter(getResources().getColor(R.color.colorAccent, mContext.getTheme()));
-                isBike = true;
-                btnWalk.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                isWalk = false;
-                btnRun.setColorFilter(getResources().getColor(R.color.black, mContext.getTheme()));
-                isRun = false;
-                try {
-                    mSpeed = Double.parseDouble(sharedPreferences.getString("setting_bike", getResources().getString(R.string.setting_bike_default)));
-                } catch (NumberFormatException e) {  // GOOD: The exception is caught.
-                    mSpeed = 10.0;
+                setSpeedPreset(false, false, true);
+                mSpeed = getConfiguredSpeed("setting_bike", R.string.setting_bike_default, 10.0);
+                if (mListener != null) {
+                    mListener.onSpeedChanged(mSpeed);
                 }
             }
         });
         /* 方向键点击处理 */
-        RockerView rckView = mJoystickLayout.findViewById(R.id.joystick_rocker);
-        rckView.setListener(this::processDirection);
+        mRockerView = mJoystickLayout.findViewById(R.id.joystick_rocker);
+        mRockerView.setListener(this::processDirection);
 
         /* 方向键点击处理 */
-        ButtonView btnView = mJoystickLayout.findViewById(R.id.joystick_button);
-        btnView.setListener(this::processDirection);
+        mButtonView = mJoystickLayout.findViewById(R.id.joystick_button);
+        mButtonView.setListener(this::processDirection);
 
         /* 这里用来决定摇杆类型 */
         if (sharedPreferences.getString("setting_joystick_type", "0").equals("0")) {
-            rckView.setVisibility(VISIBLE);
-            btnView.setVisibility(GONE);
+            mRockerView.setVisibility(VISIBLE);
+            mButtonView.setVisibility(GONE);
         } else {
-            rckView.setVisibility(GONE);
-            btnView.setVisibility(VISIBLE);
+            mRockerView.setVisibility(GONE);
+            mButtonView.setVisibility(VISIBLE);
+        }
+    }
+
+    private double getConfiguredSpeed(String key, int defaultResId, double fallback) {
+        try {
+            return Double.parseDouble(sharedPreferences.getString(key, getResources().getString(defaultResId)));
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    private void setSpeedPreset(boolean walk, boolean run, boolean bike) {
+        int accent = getResources().getColor(R.color.colorAccent, mContext.getTheme());
+        int normal = getResources().getColor(R.color.black, mContext.getTheme());
+        isWalk = walk;
+        isRun = run;
+        isBike = bike;
+        if (btnWalk != null) {
+            btnWalk.setColorFilter(walk ? accent : normal);
+        }
+        if (btnRun != null) {
+            btnRun.setColorFilter(run ? accent : normal);
+        }
+        if (btnBike != null) {
+            btnBike.setColorFilter(bike ? accent : normal);
+        }
+    }
+
+    /**
+     * 同步当前轨迹速度到底部三档高亮状态。
+     */
+    public void syncSpeedSelection(double speed) {
+        mSpeed = speed;
+        double walkSpeed = getConfiguredSpeed("setting_walk", R.string.setting_walk_default, 1.2);
+        double runSpeed = getConfiguredSpeed("setting_run", R.string.setting_run_default, 3.6);
+        double bikeSpeed = getConfiguredSpeed("setting_bike", R.string.setting_bike_default, 10.0);
+        if (Math.abs(speed - walkSpeed) < 0.05) {
+            setSpeedPreset(true, false, false);
+        } else if (Math.abs(speed - runSpeed) < 0.05) {
+            setSpeedPreset(false, true, false);
+        } else if (Math.abs(speed - bikeSpeed) < 0.05) {
+            setSpeedPreset(false, false, true);
+        } else {
+            setSpeedPreset(false, false, false);
+        }
+    }
+
+    /**
+     * 切换悬浮窗为轨迹映射模式（禁止手动摇杆与位置传送，保留底部速度控制）。
+     */
+    public void setRouteMode(boolean enabled, List<RoutePoint> routePoints) {
+        this.isRouteMode = enabled;
+        mRouteBdPoints.clear();
+        if (enabled && routePoints != null) {
+            for (RoutePoint point : routePoints) {
+                mRouteBdPoints.add(new LatLng(point.getBdLat(), point.getBdLng()));
+            }
+        }
+        if (enabled) {
+            mTimer.cancel();
+            isMove = false;
+        }
+        if (mRockerView != null) {
+            mRockerView.setRouteMode(enabled);
+        }
+        if (mButtonView != null) {
+            mButtonView.setRouteMode(enabled);
+        }
+        if (mMapLayout != null && mMapLayout.getParent() != null) {
+            resetBaiduMap();
+        }
+    }
+
+    /**
+     * 轨迹模式下实时更新悬浮窗的位置、轨迹映射和摇杆方位角。
+     */
+    public void updateRouteState(double wgsLng, double wgsLat, double alt, float bearing, boolean moving) {
+        double[] lngLat = MapUtils.wgs2bd09(wgsLng, wgsLat);
+        mCurMapLngLat = new LatLng(lngLat[1], lngLat[0]);
+        mAltitude = alt;
+        mCurBearing = bearing;
+
+        if (mRockerView != null) {
+            mRockerView.updateRouteDirection(bearing, moving);
+        }
+
+        if (mMapLayout != null && mMapLayout.getParent() != null) {
+            long now = System.currentTimeMillis();
+            if (now - mLastMapUpdateMs >= 300) {
+                mLastMapUpdateMs = now;
+                updateRouteMapPositionOnly();
+            }
         }
     }
 
     private void processDirection(boolean auto, double angle, double r) {
+        if (isRouteMode) {
+            return;
+        }
         if (r <= 0) {
             mTimer.cancel();
             isMove = false;
@@ -428,6 +511,7 @@ public class JoyStick extends View {
     public interface JoyStickClickListener {
         void onMoveInfo(double speed, double disLng, double disLat, double angle);
         void onPositionInfo(double lng, double lat, double alt);
+        void onSpeedChanged(double speed);
     }
 
 
@@ -536,6 +620,10 @@ public class JoyStick extends View {
             mSearchView.clearFocus();
             mSearchView.onActionViewCollapsed();
 
+            if (isRouteMode) {
+                GoUtils.DisplayToast(mContext, getResources().getString(R.string.route_running_lock_tips));
+                return;
+            }
             if (mMarkMapLngLat == null) {
                 GoUtils.DisplayToast(mContext, getResources().getString(R.string.app_error_location));
             } else {
@@ -628,11 +716,23 @@ public class JoyStick extends View {
     }
 
     private void resetBaiduMap() {
+        if (mBaiduMap == null || mCurMapLngLat == null) {
+            return;
+        }
         mBaiduMap.clear();
+
+        if (isRouteMode && mRouteBdPoints.size() >= 2) {
+            PolylineOptions polylineOptions = new PolylineOptions()
+                    .width(8)
+                    .color(0xFF1E88E5)
+                    .points(mRouteBdPoints);
+            mBaiduMap.addOverlay(polylineOptions);
+        }
 
         MyLocationData locData = new MyLocationData.Builder()
                 .latitude(mCurMapLngLat.latitude)
                 .longitude(mCurMapLngLat.longitude)
+                .direction(isRouteMode ? mCurBearing : 0f)
                 .build();
         mBaiduMap.setMyLocationData(locData);
 
@@ -641,7 +741,23 @@ public class JoyStick extends View {
         mBaiduMap.animateMapStatus(MapStatusUpdateFactory.newMapStatus(builder.build()));
     }
 
+    private void updateRouteMapPositionOnly() {
+        if (mBaiduMap == null || mCurMapLngLat == null) {
+            return;
+        }
+        MyLocationData locData = new MyLocationData.Builder()
+                .latitude(mCurMapLngLat.latitude)
+                .longitude(mCurMapLngLat.longitude)
+                .direction(mCurBearing)
+                .build();
+        mBaiduMap.setMyLocationData(locData);
+    }
+
     private void markBaiduMap(LatLng latLng) {
+        if (isRouteMode) {
+            GoUtils.DisplayToast(mContext, getResources().getString(R.string.route_running_lock_tips));
+            return;
+        }
         mMarkMapLngLat = latLng;
 
         MarkerOptions ooA = new MarkerOptions().position(latLng).icon(MainActivity.mMapIndicator);
@@ -723,6 +839,10 @@ public class JoyStick extends View {
             tips.setVisibility(VISIBLE);
 
             // wgs84坐标
+            if (isRouteMode) {
+                GoUtils.DisplayToast(mContext, getResources().getString(R.string.route_running_lock_tips));
+                return;
+            }
             String wgs84LatLng = (String) ((TextView) view.findViewById(R.id.WGSLatLngText)).getText();
             wgs84LatLng = wgs84LatLng.substring(wgs84LatLng.indexOf('[') + 1, wgs84LatLng.indexOf(']'));
             String[] wgs84latLngStr = wgs84LatLng.split(" ");
