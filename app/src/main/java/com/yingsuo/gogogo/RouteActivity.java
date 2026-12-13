@@ -70,7 +70,9 @@ import java.util.Locale;
  * 轨迹模拟页面（方案 C：全屏地图 + 悬浮胶囊控制，支持手指点选与中心十字准星连续拖动选点）。
  */
 public class RouteActivity extends BaseActivity {
+    public static final String PREF_ROUTE_LAST_SPEED = "route_last_speed";
     private static final double MIN_SPEED_MPS = 0.5;
+    private static final double MAX_SPEED_MPS = 30.0;
     private static final double SPEED_STEP_MPS = 0.1;
     private static final double MIN_CROSSHAIR_DRAG_METERS = 3.0;
 
@@ -167,7 +169,7 @@ public class RouteActivity extends BaseActivity {
         setContentView(R.layout.activity_route);
 
         sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
-        mSpeedMps = getConfiguredSpeed("setting_walk", R.string.setting_walk_default, 1.2);
+        mSpeedMps = loadLastRouteSpeed();
         mRouteDB = new DataBaseRoute(getApplicationContext()).getWritableDatabase();
 
         initToolbar();
@@ -601,8 +603,22 @@ public class RouteActivity extends BaseActivity {
                 .points(closingPoints));
     }
 
+    private double loadLastRouteSpeed() {
+        float saved = sharedPreferences.getFloat(PREF_ROUTE_LAST_SPEED, -1f);
+        if (saved >= MIN_SPEED_MPS && saved <= MAX_SPEED_MPS) {
+            return saved;
+        }
+        return getConfiguredSpeed("setting_walk", R.string.setting_walk_default, 1.2);
+    }
+
+    private void saveLastRouteSpeed(double speedMps) {
+        double clamped = Math.max(MIN_SPEED_MPS, Math.min(MAX_SPEED_MPS, speedMps));
+        sharedPreferences.edit().putFloat(PREF_ROUTE_LAST_SPEED, (float) clamped).apply();
+    }
+
     private void applyUserSpeed(double speedMps) {
-        mSpeedMps = Math.max(MIN_SPEED_MPS, Math.min(30.0, speedMps));
+        mSpeedMps = Math.max(MIN_SPEED_MPS, Math.min(MAX_SPEED_MPS, speedMps));
+        saveLastRouteSpeed(mSpeedMps);
         updateSpeedWidgets();
         if (mServiceBound && mServiceBinder != null && mServiceBinder.isRouteMode()) {
             mServiceBinder.setRouteSpeed(mSpeedMps);

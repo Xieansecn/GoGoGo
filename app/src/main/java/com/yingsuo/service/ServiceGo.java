@@ -27,6 +27,7 @@ import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
+import androidx.preference.PreferenceManager;
 
 import com.elvishew.xlog.XLog;
 import com.yingsuo.gogogo.MainActivity;
@@ -245,6 +246,7 @@ public class ServiceGo extends Service {
             public void onSpeedChanged(double speed) {
                 mSpeed = speed;
                 if (isRouteMode) {
+                    saveLastRouteSpeed(speed);
                     mRouteEngine.setSpeed(speed);
                     RouteSnapshot snapshot = mRouteEngine.getSnapshot();
                     refreshNotification(snapshot);
@@ -406,6 +408,14 @@ public class ServiceGo extends Service {
                 }
             }
         });
+    }
+
+    private void saveLastRouteSpeed(double speedMps) {
+        double clamped = Math.max(0.5, Math.min(30.0, speedMps));
+        PreferenceManager.getDefaultSharedPreferences(this)
+                .edit()
+                .putFloat(RouteActivity.PREF_ROUTE_LAST_SPEED, (float) clamped)
+                .apply();
     }
 
     private void removeTestProviderGPS() {
@@ -571,6 +581,7 @@ public class ServiceGo extends Service {
                 return;
             }
             mSpeed = speedMps;
+            saveLastRouteSpeed(speedMps);
             mRouteEngine.setSpeed(speedMps);
             RouteSnapshot snapshot = mRouteEngine.getSnapshot();
             mMainHandler.post(() -> {
