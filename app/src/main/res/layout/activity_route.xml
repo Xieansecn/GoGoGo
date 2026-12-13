@@ -1,0 +1,449 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.AppBarLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:theme="@style/AppTheme.AppBarOverlay">
+
+        <androidx.appcompat.widget.Toolbar
+            android:id="@+id/route_toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            android:background="@color/colorPrimary"
+            app:popupTheme="@style/AppTheme.PopupOverlay" />
+
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <!-- 全屏地图 -->
+        <com.baidu.mapapi.map.MapView
+            android:id="@+id/route_map_view"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:clickable="true"
+            android:focusable="true"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <!-- 顶部悬浮圆角状态胶囊 -->
+        <LinearLayout
+            android:id="@+id/route_summary_card"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/bg_map_overlay_rounded"
+            android:elevation="6dp"
+            android:orientation="vertical"
+            android:paddingStart="14dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="8dp"
+            app:layout_constraintEnd_toStartOf="@id/route_map_type_group"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <TextView
+                android:id="@+id/route_summary_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:text="@string/route_tips_tap_map"
+                android:textColor="@color/darkslategray"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <ProgressBar
+                android:id="@+id/route_progress_bar"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:max="1000"
+                android:progress="0"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- 右上角普通/卫星切换（带圆角遮罩） -->
+        <RadioGroup
+            android:id="@+id/route_map_type_group"
+            android:layout_width="92dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/bg_map_overlay_rounded"
+            android:elevation="6dp"
+            android:orientation="vertical"
+            android:padding="4dp"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <RadioButton
+                android:id="@+id/route_map_normal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:minHeight="36dp"
+                android:text="@string/map_pic_normal"
+                android:textColor="#00796B"
+                android:textSize="13sp" />
+
+            <RadioButton
+                android:id="@+id/route_map_satellite"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="36dp"
+                android:text="@string/map_pic_sate"
+                android:textColor="#00796B"
+                android:textSize="13sp" />
+        </RadioGroup>
+
+        <!-- 右侧中上方工具栏（带圆角遮罩，紧贴普通/卫星下方） -->
+        <LinearLayout
+            android:id="@+id/route_tools_group"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/bg_map_overlay_rounded"
+            android:elevation="6dp"
+            android:orientation="vertical"
+            android:padding="2dp"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/route_map_type_group">
+
+            <ImageButton
+                android:id="@+id/route_btn_undo"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/route_undo"
+                app:srcCompat="@drawable/ic_undo"
+                app:tint="@color/colorAccent" />
+
+            <ImageButton
+                android:id="@+id/route_btn_clear"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/route_clear"
+                app:srcCompat="@drawable/ic_delete"
+                app:tint="@color/colorAccent" />
+
+            <ImageButton
+                android:id="@+id/route_btn_my_loc"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/cur_position"
+                app:srcCompat="@drawable/ic_home_position"
+                app:tint="@color/colorAccent" />
+
+            <ImageButton
+                android:id="@+id/route_btn_zoom_in"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/zoom_in"
+                app:srcCompat="@drawable/ic_zoom_in"
+                app:tint="@color/colorAccent" />
+
+            <ImageButton
+                android:id="@+id/route_btn_zoom_out"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/zoom_out"
+                app:srcCompat="@drawable/ic_zoom_out"
+                app:tint="@color/colorAccent" />
+        </LinearLayout>
+
+        <!-- 地图正中央十字准星（仅十字选点模式可见，不拦截触摸） -->
+        <ImageView
+            android:id="@+id/route_crosshair_view"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:clickable="false"
+            android:contentDescription="@string/route_mode_crosshair"
+            android:focusable="false"
+            android:src="@drawable/ic_map_crosshair"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <!-- 准星正上方段距预览气泡 -->
+        <TextView
+            android:id="@+id/route_preview_distance"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_map_overlay_rounded"
+            android:elevation="6dp"
+            android:paddingStart="10dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="3dp"
+            android:textColor="#1E88E5"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            app:layout_constraintBottom_toTopOf="@id/route_crosshair_view"
+            app:layout_constraintEnd_toEndOf="@id/route_crosshair_view"
+            app:layout_constraintStart_toStartOf="@id/route_crosshair_view" />
+
+        <!-- 左侧上层圆钮：选点模式切换（手指 / 十字），主页同款 Material FAB，与速度胶囊条水平对齐 -->
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/route_btn_select_mode"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:contentDescription="@string/route_mode_finger"
+            app:backgroundTint="@color/white"
+            app:borderWidth="0dp"
+            app:elevation="6dp"
+            app:fabCustomSize="48dp"
+            app:layout_constraintBottom_toBottomOf="@id/route_speed_capsule"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="@id/route_speed_capsule"
+            app:maxImageSize="22dp"
+            app:pressedTranslationZ="12dp"
+            app:srcCompat="@drawable/ic_touch_select"
+            app:tint="@color/darkslategray"
+            app:useCompatPadding="false" />
+
+        <!-- 右下角速度圆角胶囊条 -->
+        <LinearLayout
+            android:id="@+id/route_speed_capsule"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_route_capsule_panel"
+            android:elevation="6dp"
+            android:orientation="vertical"
+            android:paddingStart="12dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="8dp"
+            app:layout_constraintBottom_toTopOf="@id/route_action_row"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toEndOf="@id/route_btn_select_mode">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <SeekBar
+                    android:id="@+id/route_speed_seekbar"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:max="295"
+                    android:progress="7" />
+
+                <TextView
+                    android:id="@+id/route_speed_text"
+                    android:layout_width="64dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:textColor="@color/darkslategray"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/route_speed_walk_item"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_route_speed_item_ripple"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingTop="3dp"
+                    android:paddingBottom="3dp">
+
+                    <ImageView
+                        android:id="@+id/route_speed_walk_icon"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="@string/joystick_walk"
+                        app:srcCompat="@drawable/ic_walk" />
+
+                    <TextView
+                        android:id="@+id/route_speed_walk_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:text="@string/joystick_walk"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/route_speed_run_item"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_route_speed_item_ripple"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingTop="3dp"
+                    android:paddingBottom="3dp">
+
+                    <ImageView
+                        android:id="@+id/route_speed_run_icon"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="@string/joystick_run"
+                        app:srcCompat="@drawable/ic_run" />
+
+                    <TextView
+                        android:id="@+id/route_speed_run_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:text="@string/joystick_run"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/route_speed_bike_item"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_route_speed_item_ripple"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingTop="3dp"
+                    android:paddingBottom="3dp">
+
+                    <ImageView
+                        android:id="@+id/route_speed_bike_icon"
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="@string/route_speed_drive"
+                        app:srcCompat="@drawable/ic_bike" />
+
+                    <TextView
+                        android:id="@+id/route_speed_bike_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:text="@string/route_speed_drive"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 左侧下层圆钮：循环模式切换（单次/往返/闭环），主页同款 Material FAB，与选点圆钮等大且与启停胶囊行对齐 -->
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/route_btn_loop_mode"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/route_loop_ping_pong"
+            app:backgroundTint="@color/white"
+            app:borderWidth="0dp"
+            app:elevation="6dp"
+            app:fabCustomSize="48dp"
+            app:layout_constraintBottom_toBottomOf="@id/route_action_row"
+            app:layout_constraintEnd_toEndOf="@id/route_btn_select_mode"
+            app:layout_constraintStart_toStartOf="@id/route_btn_select_mode"
+            app:layout_constraintTop_toTopOf="@id/route_action_row"
+            app:maxImageSize="22dp"
+            app:pressedTranslationZ="12dp"
+            app:srcCompat="@drawable/ic_loop_ping_pong"
+            app:tint="@color/colorAccent"
+            app:useCompatPadding="false" />
+
+        <TextView
+            android:id="@+id/route_loop_mode_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:background="@drawable/bg_map_overlay_rounded"
+            android:elevation="6dp"
+            android:paddingStart="6dp"
+            android:paddingTop="1dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="1dp"
+            android:text="@string/route_loop_ping_pong"
+            android:textColor="@color/darkslategray"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            app:layout_constraintEnd_toEndOf="@id/route_btn_loop_mode"
+            app:layout_constraintStart_toStartOf="@id/route_btn_loop_mode"
+            app:layout_constraintTop_toBottomOf="@id/route_btn_loop_mode"
+            tools:ignore="SmallSp" />
+
+        <!-- 右下角大小两个圆角启停胶囊按钮 -->
+        <LinearLayout
+            android:id="@+id/route_action_row"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="22dp"
+            android:orientation="horizontal"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toEndOf="@id/route_btn_loop_mode">
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/route_btn_primary"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="1.7"
+                android:background="@drawable/bg_route_btn_primary"
+                android:elevation="6dp"
+                android:stateListAnimator="@null"
+                android:text="@string/route_btn_start"
+                android:textAllCaps="false"
+                android:textColor="@color/white"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/route_btn_stop"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1.0"
+                android:background="@drawable/bg_route_btn_stop"
+                android:elevation="6dp"
+                android:enabled="false"
+                android:stateListAnimator="@null"
+                android:text="@string/route_btn_stop"
+                android:textAllCaps="false"
+                android:textColor="@color/white"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+</LinearLayout>

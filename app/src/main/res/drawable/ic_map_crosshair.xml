@@ -1,0 +1,29 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="44dp"
+    android:height="44dp"
+    android:viewportWidth="44"
+    android:viewportHeight="44">
+    <!-- 白色半透明外描边增强卫星图可读性 -->
+    <path
+        android:pathData="M22,4 L22,16 M22,28 L22,40 M4,22 L16,22 M28,22 L40,22"
+        android:strokeColor="#CCFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="4" />
+    <path
+        android:pathData="M22,12 A10,10 0 1,0 22,32 A10,10 0 1,0 22,12 Z"
+        android:strokeColor="#CCFFFFFF"
+        android:strokeWidth="3.5" />
+    <!-- 蓝色核心准星 -->
+    <path
+        android:pathData="M22,4 L22,16 M22,28 L22,40 M4,22 L16,22 M28,22 L40,22"
+        android:strokeColor="#FF1E88E5"
+        android:strokeLineCap="round"
+        android:strokeWidth="2" />
+    <path
+        android:pathData="M22,12 A10,10 0 1,0 22,32 A10,10 0 1,0 22,12 Z"
+        android:strokeColor="#FF1E88E5"
+        android:strokeWidth="1.6" />
+    <path
+        android:fillColor="#FF1E88E5"
+        android:pathData="M22,19.5 A2.5,2.5 0 1,0 22,24.5 A2.5,2.5 0 1,0 22,19.5 Z" />
+</vector>

@@ -95,6 +95,7 @@ import com.yingsuo.service.ServiceGo;
 import com.yingsuo.database.DataBaseHistoryLocation;
 import com.yingsuo.database.DataBaseHistorySearch;
 import com.yingsuo.utils.ShareUtils;
+import com.yingsuo.utils.CompatUtils;
 import com.yingsuo.utils.GoUtils;
 import com.yingsuo.utils.MapUtils;
 
@@ -417,6 +418,9 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             if (id == R.id.nav_history) {
                 Intent intent = new Intent(MainActivity.this, HistoryActivity.class);
 
+                startActivity(intent);
+            } else if (id == R.id.nav_route) {
+                Intent intent = new Intent(MainActivity.this, RouteActivity.class);
                 startActivity(intent);
             } else if (id == R.id.nav_settings) {
                 Intent intent = new Intent(MainActivity.this, SettingsActivity.class);
@@ -790,6 +794,10 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     }
 
     private void startGoLocation() {
+        if (!CompatUtils.hasLocationPermission(this)) {
+            GoUtils.DisplayToast(this, getResources().getString(R.string.app_error_permission));
+            return;
+        }
         Intent serviceGoIntent = new Intent(MainActivity.this, ServiceGo.class);
         bindService(serviceGoIntent, mConnection, BIND_AUTO_CREATE);    // 绑定服务和活动，之后活动就可以去调服务的方法了
         double[] latLng = MapUtils.bd2wgs(mMarkLatLngMap.longitude, mMarkLatLngMap.latitude);
@@ -812,6 +820,11 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     }
 
     private void doGoLocation(View v) {
+        if (!CompatUtils.hasLocationPermission(this)) {
+            GoUtils.DisplayToast(this, getResources().getString(R.string.app_error_permission));
+            return;
+        }
+
         if (!GoUtils.isNetworkAvailable(this)) {
             GoUtils.DisplayToast(this, getResources().getString(R.string.app_error_network));
             return;
@@ -1162,7 +1175,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                 installNewVersion();
             }
         };
-        registerReceiver(mDownloadBdRcv, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE));
+        CompatUtils.registerReceiverCompat(this, mDownloadBdRcv, new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), true);
     }
 
     private void checkUpdateVersion(boolean result) {
