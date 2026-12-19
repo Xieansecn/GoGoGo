@@ -40,6 +40,8 @@ import android.widget.RadioGroup;
 import android.widget.SimpleAdapter;
 import android.widget.TextView;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.appcompat.app.AlertDialog;
@@ -91,6 +93,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.yingsuo.service.MockSessionSnapshot;
 import com.yingsuo.service.ServiceGo;
 import com.yingsuo.database.DataBaseHistoryLocation;
 import com.yingsuo.database.DataBaseHistorySearch;
@@ -127,9 +130,9 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     public final static BitmapDescriptor mMapIndicator = BitmapDescriptorFactory.fromResource(R.drawable.icon_gcoding);
     public static String mCurrentCity = null;
     private MapView mMapView;
-    private static BaiduMap mBaiduMap = null;
-    private static LatLng mMarkLatLngMap = new LatLng(36.547743718042415, 117.07018449827267); // 当前标记的地图点
-    private static String mMarkName = null;
+    private BaiduMap mBaiduMap = null;
+    private LatLng mMarkLatLngMap = new LatLng(36.547743718042415, 117.07018449827267); // 当前标记的地图点
+    private String mMarkName = null;
     private GeoCoder mGeoCoder;
     private SensorManager mSensorManager;
     private Sensor mSensorAccelerometer;
@@ -144,9 +147,11 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     private double mCurrentLon = 0.0;       // 当前位置的百度经度
     private float mCurrentDirection = 0.0f;
     private boolean isFirstLoc = true; // 是否首次定位
-    private boolean isMockServStart = false;
     private ServiceGo.ServiceGoBinder mServiceBinder;
     private ServiceConnection mConnection;
+    private boolean mServiceBound = false;
+    private MockSessionSnapshot mLatestSnapshot;
+    private ActivityResultLauncher<Intent> mHistoryLauncher;
     private FloatingActionButton mButtonStart;
     /*============================== 历史记录 相关 ==============================*/
     private SQLiteDatabase mLocationHistoryDB;
@@ -184,6 +189,21 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this);
         mOkHttpClient = new OkHttpClient();
 
+        mHistoryLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                        Intent data = result.getData();
+                        String name = data.getStringExtra(HistoryActivity.EXTRA_LOCATION_NAME);
+                        String bd09Lng = data.getStringExtra(HistoryActivity.EXTRA_BD09_LNG);
+                        String bd09Lat = data.getStringExtra(HistoryActivity.EXTRA_BD09_LAT);
+                        if (!showLocation(name, bd09Lng, bd09Lat)) {
+                            GoUtils.DisplayToast(this, getResources().getString(R.string.history_error_location));
+                        }
+                    }
+                }
+        );
+
         initNavigationView();
 
         initMap();
@@ -197,12 +217,17 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         mConnection = new ServiceConnection() {
             @Override
             public void onServiceConnected(ComponentName name, IBinder service) {
-                mServiceBinder = (ServiceGo.ServiceGoBinder)service;
+                mServiceBinder = (ServiceGo.ServiceGoBinder) service;
+                mServiceBound = true;
+                mServiceBinder.addSessionListener(mSessionListener);
+                applySessionSnapshot(mServiceBinder.getSessionSnapshot());
             }
 
             @Override
             public void onServiceDisconnected(ComponentName name) {
-
+                mServiceBound = false;
+                mServiceBinder = null;
+                applySessionSnapshot(null);
             }
         };
 
@@ -214,6 +239,27 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
         if (sharedPreferences.getBoolean("setting_update_check", true)) {
             checkUpdateVersion(false);
+        }
+    }
+
+    private final ServiceGo.SessionStateListener mSessionListener = snapshot -> runOnUiThread(() -> {
+        if (!isFinishing() && !isDestroyed()) {
+            applySessionSnapshot(snapshot);
+        }
+    });
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (ServiceGo.isServiceRunning()) {
+            if (!mServiceBound) {
+                Intent intent = new Intent(MainActivity.this, ServiceGo.class);
+                bindService(intent, mConnection, 0);
+            } else if (mServiceBinder != null) {
+                applySessionSnapshot(mServiceBinder.getSessionSnapshot());
+            }
+        } else {
+            applySessionSnapshot(null);
         }
     }
 
@@ -239,6 +285,14 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         XLog.i("MainActivity: onStop");
         //取消注册传感器监听
         mSensorManager.unregisterListener(this);
+        if (mServiceBound) {
+            if (mServiceBinder != null) {
+                mServiceBinder.removeSessionListener(mSessionListener);
+            }
+            unbindService(mConnection);
+            mServiceBound = false;
+            mServiceBinder = null;
+        }
         super.onStop();
     }
 
@@ -246,10 +300,13 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     protected void onDestroy() {
         XLog.i("MainActivity: onDestroy");
 
-        if (isMockServStart) {
-            unbindService(mConnection); // 解绑服务，服务要记得解绑，不要造成内存泄漏
-            Intent serviceGoIntent = new Intent(MainActivity.this, ServiceGo.class);
-            stopService(serviceGoIntent);
+        if (mServiceBound) {
+            if (mServiceBinder != null) {
+                mServiceBinder.removeSessionListener(mSessionListener);
+            }
+            unbindService(mConnection); // 仅安全解绑，不杀掉后台运行中的模拟服务
+            mServiceBound = false;
+            mServiceBinder = null;
         }
         unregisterReceiver(mDownloadBdRcv);
 
@@ -417,8 +474,7 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
 
             if (id == R.id.nav_history) {
                 Intent intent = new Intent(MainActivity.this, HistoryActivity.class);
-
-                startActivity(intent);
+                mHistoryLauncher.launch(intent);
             } else if (id == R.id.nav_route) {
                 Intent intent = new Intent(MainActivity.this, RouteActivity.class);
                 startActivity(intent);
@@ -767,11 +823,11 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
     }
 
     // 在地图上显示位置
-    public static boolean showLocation(String name, String bd09Longitude, String bd09Latitude) {
+    private boolean showLocation(String name, String bd09Longitude, String bd09Latitude) {
         boolean ret = true;
 
         try {
-            if (!bd09Longitude.isEmpty() && !bd09Latitude.isEmpty()) {
+            if (!TextUtils.isEmpty(bd09Longitude) && !TextUtils.isEmpty(bd09Latitude)) {
                 mMarkName = name;
                 mMarkLatLngMap = new LatLng(Double.parseDouble(bd09Latitude), Double.parseDouble(bd09Longitude));
                 MarkerOptions ooA = new MarkerOptions().position(mMarkLatLngMap).icon(mMapIndicator);
@@ -779,6 +835,8 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
                 mBaiduMap.addOverlay(ooA);
                 MapStatusUpdate mapstatusupdate = MapStatusUpdateFactory.newLatLng(mMarkLatLngMap);
                 mBaiduMap.setMapStatus(mapstatusupdate);
+            } else {
+                ret = false;
             }
         } catch (Exception e) {
             ret = false;
@@ -793,30 +851,50 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
         mButtonStart.setOnClickListener(this::doGoLocation);
     }
 
-    private void startGoLocation() {
-        if (!CompatUtils.hasLocationPermission(this)) {
-            GoUtils.DisplayToast(this, getResources().getString(R.string.app_error_permission));
-            return;
+    private void applySessionSnapshot(MockSessionSnapshot snapshot) {
+        mLatestSnapshot = snapshot;
+        boolean active = snapshot != null && snapshot.isActive();
+        if (mButtonStart != null) {
+            mButtonStart.setImageResource(active ? R.drawable.ic_fly : R.drawable.ic_position);
         }
+    }
+
+    private double parseAltitude() {
+        try {
+            return Double.parseDouble(sharedPreferences.getString("setting_altitude", "55.0"));
+        } catch (NumberFormatException e) {
+            return ServiceGo.DEFAULT_ALT;
+        }
+    }
+
+    private void startGoLocation(double wgsLng, double wgsLat, double alt) {
         Intent serviceGoIntent = new Intent(MainActivity.this, ServiceGo.class);
-        bindService(serviceGoIntent, mConnection, BIND_AUTO_CREATE);    // 绑定服务和活动，之后活动就可以去调服务的方法了
-        double[] latLng = MapUtils.bd2wgs(mMarkLatLngMap.longitude, mMarkLatLngMap.latitude);
-        serviceGoIntent.putExtra(LNG_MSG_ID, latLng[0]);
-        serviceGoIntent.putExtra(LAT_MSG_ID, latLng[1]);
-        double alt = Double.parseDouble(sharedPreferences.getString("setting_altitude", "55.0"));
+        serviceGoIntent.putExtra(LNG_MSG_ID, wgsLng);
+        serviceGoIntent.putExtra(LAT_MSG_ID, wgsLat);
         serviceGoIntent.putExtra(ALT_MSG_ID, alt);
 
         startForegroundService(serviceGoIntent);
+        if (!mServiceBound) {
+            bindService(serviceGoIntent, mConnection, 0);
+        }
         XLog.d("startForegroundService: ServiceGo");
-
-        isMockServStart = true;
     }
 
     private void stopGoLocation() {
-        unbindService(mConnection); // 解绑服务，服务要记得解绑，不要造成内存泄漏
-        Intent serviceGoIntent = new Intent(MainActivity.this, ServiceGo.class);
-        stopService(serviceGoIntent);
-        isMockServStart = false;
+        if (mServiceBound && mServiceBinder != null) {
+            mServiceBinder.removeSessionListener(mSessionListener);
+            mServiceBinder.stopSimulation();
+            unbindService(mConnection);
+            mServiceBound = false;
+            mServiceBinder = null;
+        } else {
+            if (mServiceBound) {
+                unbindService(mConnection);
+                mServiceBound = false;
+            }
+            stopService(new Intent(MainActivity.this, ServiceGo.class));
+        }
+        applySessionSnapshot(null);
     }
 
     private void doGoLocation(View v) {
@@ -841,51 +919,54 @@ public class MainActivity extends BaseActivity implements SensorEventListener {
             return;
         }
 
-        if (isMockServStart) {
-            if (mMarkLatLngMap == null) {
-                stopGoLocation();
-                Snackbar.make(v, "模拟位置已终止", Snackbar.LENGTH_LONG)
-                        .setAction("Action", null).show();
-                mButtonStart.setImageResource(R.drawable.ic_position);
-            } else {
-                double[] latLng = MapUtils.bd2wgs(mMarkLatLngMap.longitude, mMarkLatLngMap.latitude);
-                double alt = Double.parseDouble(sharedPreferences.getString("setting_altitude", "55.0"));
-                mServiceBinder.setPosition(latLng[0], latLng[1], alt);
-                Snackbar.make(v, "已传送到新位置", Snackbar.LENGTH_LONG)
-                        .setAction("Action", null).show();
+        boolean serviceRunning = ServiceGo.isServiceRunning();
+        if (serviceRunning && mMarkLatLngMap == null) {
+            stopGoLocation();
+            Snackbar.make(v, "模拟位置已终止", Snackbar.LENGTH_LONG)
+                    .setAction("Action", null).show();
+            return;
+        }
 
-                recordCurrentLocation(mMarkLatLngMap.longitude, mMarkLatLngMap.latitude);
+        if (!serviceRunning && !GoUtils.isAllowMockLocation(this)) {
+            GoUtils.showEnableMockLocationDialog(this);
+            XLog.e("无模拟位置权限!");
+            return;
+        }
 
-                mBaiduMap.clear();
-                mMarkLatLngMap = null;
+        if (mMarkLatLngMap == null) {
+            Snackbar.make(v, "请先点击地图位置或者搜索位置", Snackbar.LENGTH_LONG)
+                    .setAction("Action", null).show();
+            return;
+        }
 
-                if (GoUtils.isWifiEnabled(MainActivity.this)) {
-                    GoUtils.showDisableWifiDialog(MainActivity.this);
-                }
-            }
+        boolean wasRouteMode = (mLatestSnapshot != null && mLatestSnapshot.isRouteMode())
+                || (mServiceBound && mServiceBinder != null && mServiceBinder.isRouteMode());
+        double[] latLng = MapUtils.bd2wgs(mMarkLatLngMap.longitude, mMarkLatLngMap.latitude);
+        double alt = parseAltitude();
+
+        if (serviceRunning && mServiceBound && mServiceBinder != null) {
+            mServiceBinder.setPosition(latLng[0], latLng[1], alt);
+            Snackbar.make(v,
+                    wasRouteMode ? getString(R.string.route_single_mock_stopped) : "已传送到新位置",
+                    Snackbar.LENGTH_LONG).setAction("Action", null).show();
         } else {
-            if (!GoUtils.isAllowMockLocation(this)) {
-                GoUtils.showEnableMockLocationDialog(this);
-                XLog.e("无模拟位置权限!");
-            } else {
-                if (mMarkLatLngMap == null) {
-                    Snackbar.make(v, "请先点击地图位置或者搜索位置", Snackbar.LENGTH_LONG)
-                            .setAction("Action", null).show();
-                } else {
-                    startGoLocation();
-                    mButtonStart.setImageResource(R.drawable.ic_fly);
-                    Snackbar.make(v, "模拟位置已启动", Snackbar.LENGTH_LONG)
-                            .setAction("Action", null).show();
-
-                    recordCurrentLocation(mMarkLatLngMap.longitude, mMarkLatLngMap.latitude);
-                    mBaiduMap.clear();
-                    mMarkLatLngMap = null;
-
-                    if (GoUtils.isWifiEnabled(MainActivity.this)) {
-                        GoUtils.showDisableWifiDialog(MainActivity.this);
-                    }
-                }
+            startGoLocation(latLng[0], latLng[1], alt);
+            if (mButtonStart != null) {
+                mButtonStart.setImageResource(R.drawable.ic_fly);
             }
+            String tip = wasRouteMode
+                    ? getString(R.string.route_single_mock_stopped)
+                    : (serviceRunning ? "已传送到新位置" : "模拟位置已启动");
+            Snackbar.make(v, tip, Snackbar.LENGTH_LONG)
+                    .setAction("Action", null).show();
+        }
+
+        recordCurrentLocation(mMarkLatLngMap.longitude, mMarkLatLngMap.latitude);
+        mBaiduMap.clear();
+        mMarkLatLngMap = null;
+
+        if (GoUtils.isWifiEnabled(MainActivity.this)) {
+            GoUtils.showDisableWifiDialog(MainActivity.this);
         }
     }
 

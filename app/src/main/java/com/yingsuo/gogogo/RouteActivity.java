@@ -55,6 +55,7 @@ import com.yingsuo.route.RouteLoopMode;
 import com.yingsuo.route.RoutePoint;
 import com.yingsuo.route.RouteRecord;
 import com.yingsuo.route.RouteSnapshot;
+import com.yingsuo.service.MockSessionSnapshot;
 import com.yingsuo.service.ServiceGo;
 import com.yingsuo.utils.CompatUtils;
 import com.yingsuo.utils.GoUtils;
@@ -134,9 +135,9 @@ public class RouteActivity extends BaseActivity {
     private boolean mServiceBound = false;
     private boolean mPendingStartRoute = false;
 
-    private final ServiceGo.RouteStateListener mRouteStateListener = snapshot -> runOnUiThread(() -> {
+    private final ServiceGo.SessionStateListener mSessionListener = snapshot -> runOnUiThread(() -> {
         if (!isFinishing() && !isDestroyed()) {
-            applySnapshot(snapshot);
+            applySessionSnapshot(snapshot);
         }
     });
 
@@ -145,13 +146,13 @@ public class RouteActivity extends BaseActivity {
         public void onServiceConnected(ComponentName name, IBinder service) {
             mServiceBinder = (ServiceGo.ServiceGoBinder) service;
             mServiceBound = true;
-            mServiceBinder.setRouteStateListener(mRouteStateListener);
+            mServiceBinder.addSessionListener(mSessionListener);
 
             if (mPendingStartRoute) {
                 mPendingStartRoute = false;
                 startRouteInService();
-            } else if (mServiceBinder.isRouteMode()) {
-                syncFromActiveService();
+            } else {
+                applySessionSnapshot(mServiceBinder.getSessionSnapshot());
             }
         }
 
@@ -674,7 +675,7 @@ public class RouteActivity extends BaseActivity {
             startRouteInService();
         } else {
             mPendingStartRoute = true;
-            bindService(serviceIntent, mConnection, BIND_AUTO_CREATE);
+            bindService(serviceIntent, mConnection, 0);
         }
     }
 
@@ -698,12 +699,22 @@ public class RouteActivity extends BaseActivity {
     private void stopRouteSimulation() {
         mPendingStartRoute = false;
         if (mServiceBound && mServiceBinder != null) {
-            mServiceBinder.stopRoute();
+            mServiceBinder.removeSessionListener(mSessionListener);
+            mServiceBinder.stopSimulation();
             unbindService(mConnection);
             mServiceBound = false;
             mServiceBinder = null;
+        } else {
+            if (mServiceBound) {
+                unbindService(mConnection);
+                mServiceBound = false;
+            }
+            stopService(new Intent(this, ServiceGo.class));
         }
-        stopService(new Intent(this, ServiceGo.class));
+        resetRouteUiToIdle();
+    }
+
+    private void resetRouteUiToIdle() {
         mRouteRunning = false;
         mRoutePaused = false;
         mRouteFinished = false;
@@ -711,12 +722,13 @@ public class RouteActivity extends BaseActivity {
         updateUiState();
     }
 
-    private void syncFromActiveService() {
-        if (mServiceBinder == null || !mServiceBinder.isRouteMode()) {
+    private void applySessionSnapshot(MockSessionSnapshot snapshot) {
+        if (snapshot == null || !snapshot.isRouteMode()) {
+            resetRouteUiToIdle();
             return;
         }
-        List<RoutePoint> activePoints = mServiceBinder.getRoutePoints();
-        if (activePoints != null && activePoints.size() >= 2) {
+        List<RoutePoint> activePoints = snapshot.getRoutePoints();
+        if (activePoints != null && activePoints.size() >= 2 && !isSameRoutePoints(mRoutePoints, activePoints)) {
             mRoutePoints.clear();
             mRoutePoints.addAll(activePoints);
             mCrosshairStarted = true;
@@ -725,7 +737,22 @@ public class RouteActivity extends BaseActivity {
             mBaiduMap.animateMapStatus(MapStatusUpdateFactory.newLatLngZoom(
                     new LatLng(first.getBdLat(), first.getBdLng()), 17.0f));
         }
-        applySnapshot(mServiceBinder.getRouteSnapshot());
+        applySnapshot(snapshot.getRouteSnapshot());
+    }
+
+    private boolean isSameRoutePoints(List<RoutePoint> local, List<RoutePoint> remote) {
+        if (local.size() != remote.size()) {
+            return false;
+        }
+        for (int i = 0; i < local.size(); i++) {
+            RoutePoint a = local.get(i);
+            RoutePoint b = remote.get(i);
+            if (Double.compare(a.getWgsLat(), b.getWgsLat()) != 0
+                    || Double.compare(a.getWgsLng(), b.getWgsLng()) != 0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void applySnapshot(RouteSnapshot snapshot) {
@@ -1135,8 +1162,16 @@ public class RouteActivity extends BaseActivity {
     @Override
     protected void onStart() {
         super.onStart();
-        Intent intent = new Intent(this, ServiceGo.class);
-        bindService(intent, mConnection, 0);
+        if (!ServiceGo.isServiceRunning()) {
+            resetRouteUiToIdle();
+            return;
+        }
+        if (!mServiceBound) {
+            Intent intent = new Intent(this, ServiceGo.class);
+            bindService(intent, mConnection, 0);
+        } else if (mServiceBinder != null) {
+            applySessionSnapshot(mServiceBinder.getSessionSnapshot());
+        }
     }
 
     @Override
@@ -1155,7 +1190,7 @@ public class RouteActivity extends BaseActivity {
     protected void onStop() {
         if (mServiceBound) {
             if (mServiceBinder != null) {
-                mServiceBinder.setRouteStateListener(null);
+                mServiceBinder.removeSessionListener(mSessionListener);
             }
             unbindService(mConnection);
             mServiceBound = false;

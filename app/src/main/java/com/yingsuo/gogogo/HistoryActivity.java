@@ -1,5 +1,6 @@
 package com.yingsuo.gogogo;
 
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
@@ -42,6 +43,10 @@ public class HistoryActivity extends BaseActivity {
     public static final String KEY_TIME = "KEY_TIME";
     public static final String KEY_LNG_LAT_WGS = "KEY_LNG_LAT_WGS";
     public static final String KEY_LNG_LAT_CUSTOM = "KEY_LNG_LAT_CUSTOM";
+
+    public static final String EXTRA_LOCATION_NAME = "extra_location_name";
+    public static final String EXTRA_BD09_LNG = "extra_bd09_lng";
+    public static final String EXTRA_BD09_LAT = "extra_bd09_lat";
 
     private ListView mRecordListView;
     private TextView noRecordText;
@@ -175,7 +180,7 @@ public class HistoryActivity extends BaseActivity {
     private void recordArchive() {
         double limits;
         try {
-            limits = Double.parseDouble(sharedPreferences.getString("setting_pos_history", getResources().getString(R.string.history_expiration)));
+            limits = Double.parseDouble(sharedPreferences.getString("setting_history_expiration", getResources().getString(R.string.history_expiration)));
         } catch (NumberFormatException e) {  // GOOD: The exception is caught.
             limits = 7;
         }
@@ -336,9 +341,11 @@ public class HistoryActivity extends BaseActivity {
                 bd09Latitude = offsetResult[1];
             }
 
-            if (!MainActivity.showLocation(name, bd09Longitude, bd09Latitude)) {
-                GoUtils.DisplayToast(this, getResources().getString(R.string.history_error_location));
-            }
+            Intent resultIntent = new Intent();
+            resultIntent.putExtra(EXTRA_LOCATION_NAME, name);
+            resultIntent.putExtra(EXTRA_BD09_LNG, bd09Longitude);
+            resultIntent.putExtra(EXTRA_BD09_LAT, bd09Latitude);
+            setResult(RESULT_OK, resultIntent);
             this.finish();
         });
 

@@ -48,6 +48,7 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class JoyStick extends View {
@@ -55,12 +56,16 @@ public class JoyStick extends View {
     private static final int WINDOW_TYPE_JOYSTICK = 0;
     private static final int WINDOW_TYPE_MAP = 1;
     private static final int WINDOW_TYPE_HISTORY = 2;
+    private static final int SPEED_PRESET_WALK = 0;
+    private static final int SPEED_PRESET_RUN = 1;
+    private static final int SPEED_PRESET_BIKE = 2;
 
     private final Context mContext;
     private WindowManager.LayoutParams mWindowParamCurrent;
     private WindowManager mWindowManager;
     private int mCurWin = WINDOW_TYPE_JOYSTICK;
     private final LayoutInflater inflater;
+    private int mManualSpeedPreset = SPEED_PRESET_WALK;
     private boolean isWalk;
     private ImageButton btnWalk;
     private boolean isRun;
@@ -91,6 +96,8 @@ public class JoyStick extends View {
     private FrameLayout mHistoryLayout;
     private final List<Map<String, Object>> mAllRecord = new ArrayList<> ();
     private TextView noRecordText;
+    private TextView mHistoryTips;
+    private SearchView mHistorySearchView;
     private ListView mRecordListView;
     /* 地图悬浮窗相关 */
     private FrameLayout mMapLayout;
@@ -188,6 +195,7 @@ public class JoyStick extends View {
                 if (mJoystickLayout.getParent() != null) {
                     mWindowManager.removeView(mJoystickLayout);
                 }
+                refreshHistoryData();
                 if (mHistoryLayout.getParent() == null) {
                     mWindowManager.addView(mHistoryLayout, mWindowParamCurrent);
                 }
@@ -308,6 +316,7 @@ public class JoyStick extends View {
         btnWalk = mJoystickLayout.findViewById(R.id.joystick_walk);
         btnWalk.setOnClickListener(v -> {
             if (!isWalk) {
+                mManualSpeedPreset = SPEED_PRESET_WALK;
                 setSpeedPreset(true, false, false);
                 mSpeed = getConfiguredSpeed("setting_walk", R.string.setting_walk_default, 1.2);
                 if (mListener != null) {
@@ -321,6 +330,7 @@ public class JoyStick extends View {
         btnRun = mJoystickLayout.findViewById(R.id.joystick_run);
         btnRun.setOnClickListener(v -> {
             if (!isRun) {
+                mManualSpeedPreset = SPEED_PRESET_RUN;
                 setSpeedPreset(false, true, false);
                 mSpeed = getConfiguredSpeed("setting_run", R.string.setting_run_default, 3.6);
                 if (mListener != null) {
@@ -332,6 +342,7 @@ public class JoyStick extends View {
         btnBike = mJoystickLayout.findViewById(R.id.joystick_bike);
         btnBike.setOnClickListener(v -> {
             if (!isBike) {
+                mManualSpeedPreset = SPEED_PRESET_BIKE;
                 setSpeedPreset(false, false, true);
                 mSpeed = getConfiguredSpeed("setting_bike", R.string.setting_bike_default, 10.0);
                 if (mListener != null) {
@@ -401,6 +412,24 @@ public class JoyStick extends View {
         }
     }
 
+    private void restoreManualSpeedPreset() {
+        switch (mManualSpeedPreset) {
+            case SPEED_PRESET_RUN:
+                setSpeedPreset(false, true, false);
+                mSpeed = getConfiguredSpeed("setting_run", R.string.setting_run_default, 3.6);
+                break;
+            case SPEED_PRESET_BIKE:
+                setSpeedPreset(false, false, true);
+                mSpeed = getConfiguredSpeed("setting_bike", R.string.setting_bike_default, 10.0);
+                break;
+            case SPEED_PRESET_WALK:
+            default:
+                setSpeedPreset(true, false, false);
+                mSpeed = getConfiguredSpeed("setting_walk", R.string.setting_walk_default, 1.2);
+                break;
+        }
+    }
+
     /**
      * 切换悬浮窗为轨迹映射模式（禁止手动摇杆与位置传送，保留底部速度控制）。
      */
@@ -415,6 +444,27 @@ public class JoyStick extends View {
         if (enabled) {
             mTimer.cancel();
             isMove = false;
+            // 轨迹启动时若停留在历史子窗，复位回摇杆并清除可聚焦状态与搜索框
+            if (mCurWin == WINDOW_TYPE_HISTORY) {
+                mCurWin = WINDOW_TYPE_JOYSTICK;
+                mWindowParamCurrent.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
+                if (mHistorySearchView != null) {
+                    mHistorySearchView.setQuery("", false);
+                    mHistorySearchView.clearFocus();
+                    mHistorySearchView.onActionViewCollapsed();
+                }
+                if (mHistoryTips != null) {
+                    mHistoryTips.setVisibility(VISIBLE);
+                }
+                if (mHistoryLayout != null && mHistoryLayout.getParent() != null) {
+                    show();
+                }
+            }
+        } else {
+            // 退出轨迹模式时恢复用户手动选择的档位高亮与配置速度
+            restoreManualSpeedPreset();
         }
         if (mRockerView != null) {
             mRockerView.setRouteMode(enabled);
@@ -775,17 +825,17 @@ public class JoyStick extends View {
         mHistoryLayout = (FrameLayout)inflater.inflate(R.layout.joystick_history, null);
         mHistoryLayout.setOnTouchListener(new JoyStickOnTouchListener());
 
-        TextView tips = mHistoryLayout.findViewById(R.id.joystick_his_tips);
-        SearchView mSearchView = mHistoryLayout.findViewById(R.id.joystick_his_searchView);
-        mSearchView.setOnSearchClickListener(v -> {
-            tips.setVisibility(GONE);
+        mHistoryTips = mHistoryLayout.findViewById(R.id.joystick_his_tips);
+        mHistorySearchView = mHistoryLayout.findViewById(R.id.joystick_his_searchView);
+        mHistorySearchView.setOnSearchClickListener(v -> {
+            mHistoryTips.setVisibility(GONE);
 
             // 特殊处理：这里让搜索框获取焦点，以显示输入法
             mWindowParamCurrent.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
             mWindowManager.updateViewLayout(mHistoryLayout, mWindowParamCurrent);
         });
-        mSearchView.setOnCloseListener(() -> {
-            tips.setVisibility(VISIBLE);
+        mHistorySearchView.setOnCloseListener(() -> {
+            mHistoryTips.setVisibility(VISIBLE);
 
             // 关闭时清除焦点
             mWindowParamCurrent.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
@@ -795,7 +845,7 @@ public class JoyStick extends View {
 
             return false;       /* 这里必须返回false，否则需要自行处理搜索框的折叠 */
         });
-        mSearchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
+        mHistorySearchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
             @Override
             public boolean onQueryTextSubmit(String query) {// 当点击搜索按钮时触发该方法
                 return false;
@@ -834,37 +884,53 @@ public class JoyStick extends View {
                     | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
             mWindowManager.updateViewLayout(mHistoryLayout, mWindowParamCurrent);
 
-            mSearchView.clearFocus();
-            mSearchView.onActionViewCollapsed();
-            tips.setVisibility(VISIBLE);
+            mHistorySearchView.setQuery("", false);
+            mHistorySearchView.clearFocus();
+            mHistorySearchView.onActionViewCollapsed();
+            mHistoryTips.setVisibility(VISIBLE);
 
-            // wgs84坐标
-            if (isRouteMode) {
-                GoUtils.DisplayToast(mContext, getResources().getString(R.string.route_running_lock_tips));
-                return;
-            }
-            String wgs84LatLng = (String) ((TextView) view.findViewById(R.id.WGSLatLngText)).getText();
-            wgs84LatLng = wgs84LatLng.substring(wgs84LatLng.indexOf('[') + 1, wgs84LatLng.indexOf(']'));
-            String[] wgs84latLngStr = wgs84LatLng.split(" ");
-            String wgs84Longitude = wgs84latLngStr[0].substring(wgs84latLngStr[0].indexOf(':') + 1);
-            String wgs84Latitude = wgs84latLngStr[1].substring(wgs84latLngStr[1].indexOf(':') + 1);
-
-            mListener.onPositionInfo(Double.parseDouble(wgs84Longitude), Double.parseDouble(wgs84Latitude), mAltitude);
-
-            // 注意这里在选择位置之后需要刷新地图
+            // 解析 BD09 与 WGS84 坐标
             String bdLatLng = (String) ((TextView) view.findViewById(R.id.BDLatLngText)).getText();
             bdLatLng = bdLatLng.substring(bdLatLng.indexOf('[') + 1, bdLatLng.indexOf(']'));
             String[] bdLatLngStr = bdLatLng.split(" ");
-            String bdLongitude = bdLatLngStr[0].substring(bdLatLngStr[0].indexOf(':') + 1);
-            String bdLatitude = bdLatLngStr[1].substring(bdLatLngStr[1].indexOf(':') + 1);
-            mCurMapLngLat = new LatLng(Double.parseDouble(bdLatitude), Double.parseDouble(bdLongitude));
+            double bdLng = Double.parseDouble(bdLatLngStr[0].substring(bdLatLngStr[0].indexOf(':') + 1));
+            double bdLat = Double.parseDouble(bdLatLngStr[1].substring(bdLatLngStr[1].indexOf(':') + 1));
 
-            GoUtils.DisplayToast(mContext, getResources().getString(R.string.app_location_ok));
+            String wgs84LatLng = (String) ((TextView) view.findViewById(R.id.WGSLatLngText)).getText();
+            wgs84LatLng = wgs84LatLng.substring(wgs84LatLng.indexOf('[') + 1, wgs84LatLng.indexOf(']'));
+            String[] wgs84latLngStr = wgs84LatLng.split(" ");
+            double wgsLng = Double.parseDouble(wgs84latLngStr[0].substring(wgs84latLngStr[0].indexOf(':') + 1));
+            double wgsLat = Double.parseDouble(wgs84latLngStr[1].substring(wgs84latLngStr[1].indexOf(':') + 1));
+
+            // 开启随机偏移时，先对 BD09 应用偏移再转换为 WGS84，保证地图与注入点一致
+            if (sharedPreferences.getBoolean("setting_random_offset", false)) {
+                double lonMaxOffset = getConfiguredSpeed("setting_lon_max_offset", R.string.setting_random_offset_default, 10.0);
+                double latMaxOffset = getConfiguredSpeed("setting_lat_max_offset", R.string.setting_random_offset_default, 10.0);
+                double randomLonOffset = (Math.random() * 2 - 1) * lonMaxOffset;
+                double randomLatOffset = (Math.random() * 2 - 1) * latMaxOffset;
+                bdLng += randomLonOffset / 111320;
+                bdLat += randomLatOffset / 110574;
+
+                String offsetMessage = String.format(Locale.US, "经度偏移: %.2f米\n纬度偏移: %.2f米", randomLonOffset, randomLatOffset);
+                GoUtils.DisplayToast(mContext, offsetMessage);
+
+                double[] offsetWgs = MapUtils.bd2wgs(bdLng, bdLat);
+                wgsLng = offsetWgs[0];
+                wgsLat = offsetWgs[1];
+            }
+
+            mCurMapLngLat = new LatLng(bdLat, bdLng);
+
+            boolean wasRouteMode = isRouteMode;
+            if (mListener != null) {
+                mListener.onPositionInfo(wgsLng, wgsLat, mAltitude);
+            }
+
+            GoUtils.DisplayToast(mContext, getResources().getString(
+                    wasRouteMode ? R.string.route_single_mock_stopped : R.string.app_location_ok));
         });
 
-        fetchAllRecord();
-
-        showHistory(mAllRecord);
+        refreshHistoryData();
 
         ImageButton btnClose = mHistoryLayout.findViewById(R.id.joystick_his_close);
         btnClose.setOnClickListener(v -> {
@@ -873,23 +939,31 @@ public class JoyStick extends View {
                     | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                     | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
 
-            mSearchView.clearFocus();
-            mSearchView.onActionViewCollapsed();
-            tips.setVisibility(VISIBLE);
+            mHistorySearchView.setQuery("", false);
+            mHistorySearchView.clearFocus();
+            mHistorySearchView.onActionViewCollapsed();
+            mHistoryTips.setVisibility(VISIBLE);
 
             mCurWin = WINDOW_TYPE_JOYSTICK;
             show();
         });
     }
 
+    private void refreshHistoryData() {
+        mAllRecord.clear();
+        fetchAllRecord();
+        showHistory(mAllRecord);
+    }
+
     private void fetchAllRecord() {
-        SQLiteDatabase mHistoryLocationDB;
+        SQLiteDatabase historyLocationDB = null;
+        Cursor cursor = null;
 
         try {
             DataBaseHistoryLocation hisLocDBHelper = new DataBaseHistoryLocation(mContext.getApplicationContext());
-            mHistoryLocationDB = hisLocDBHelper.getWritableDatabase();
+            historyLocationDB = hisLocDBHelper.getWritableDatabase();
 
-            Cursor cursor = mHistoryLocationDB.query(DataBaseHistoryLocation.TABLE_NAME, null,
+            cursor = historyLocationDB.query(DataBaseHistoryLocation.TABLE_NAME, null,
                     DataBaseHistoryLocation.DB_COLUMN_ID + " > ?", new String[] {"0"},
                     null, null, DataBaseHistoryLocation.DB_COLUMN_TIMESTAMP + " DESC", null);
 
@@ -918,10 +992,15 @@ public class JoyStick extends View {
                 item.put(HistoryActivity.KEY_LNG_LAT_CUSTOM, "[经度:" + doubleBDLongitude + " 纬度:" + doubleBDLatitude + "]");
                 mAllRecord.add(item);
             }
-            cursor.close();
-            mHistoryLocationDB.close();
         } catch (Exception e) {
-            Log.e("JOYSTICK", "ERROR - fetchAllRecord");
+            Log.e("JOYSTICK", "ERROR - fetchAllRecord", e);
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+            if (historyLocationDB != null) {
+                historyLocationDB.close();
+            }
         }
     }
 
