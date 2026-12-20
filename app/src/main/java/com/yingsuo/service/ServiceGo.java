@@ -295,6 +295,11 @@ public class ServiceGo extends Service {
             public void onSpeedChanged(double speed) {
                 postToLocHandler(() -> setSpeedFromJoystickInternal(speed));
             }
+
+            @Override
+            public void onRouteTogglePause() {
+                postToLocHandler(ServiceGo.this::toggleRoutePauseInternal);
+            }
         });
         mJoyStick.show();
     }
@@ -443,6 +448,18 @@ public class ServiceGo extends Service {
         MockSessionSnapshot snapshot = mStateMachine.resumeRoute();
         mLastTickElapsedMs = SystemClock.elapsedRealtime();
         publishSnapshot(snapshot, false, false, false, true);
+    }
+
+    private void toggleRoutePauseInternal() {
+        if (isStop) {
+            return;
+        }
+        MockMode currentMode = mStateMachine.getMode();
+        if (currentMode == MockMode.ROUTE_PAUSED) {
+            resumeRouteInternal();
+        } else if (currentMode == MockMode.ROUTE_RUNNING) {
+            pauseRouteInternal();
+        }
     }
 
     private void setRouteSpeedInternal(double speedMps) {
@@ -632,17 +649,7 @@ public class ServiceGo extends Service {
                         mJoyStick.hide();
                     }
                 } else if (action.equals(SERVICE_GO_NOTE_ACTION_ROUTE_TOGGLE_PAUSE)) {
-                    postToLocHandler(() -> {
-                        if (isStop) {
-                            return;
-                        }
-                        MockMode currentMode = mStateMachine.getMode();
-                        if (currentMode == MockMode.ROUTE_PAUSED) {
-                            resumeRouteInternal();
-                        } else if (currentMode == MockMode.ROUTE_RUNNING) {
-                            pauseRouteInternal();
-                        }
-                    });
+                    postToLocHandler(ServiceGo.this::toggleRoutePauseInternal);
                 }
             }
         }

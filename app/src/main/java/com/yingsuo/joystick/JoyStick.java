@@ -353,10 +353,12 @@ public class JoyStick extends View {
         /* 方向键点击处理 */
         mRockerView = mJoystickLayout.findViewById(R.id.joystick_rocker);
         mRockerView.setListener(this::processDirection);
+        mRockerView.setRouteTogglePauseListener(this::toggleRoutePause);
 
         /* 方向键点击处理 */
         mButtonView = mJoystickLayout.findViewById(R.id.joystick_button);
         mButtonView.setListener(this::processDirection);
+        mButtonView.setRouteTogglePauseListener(this::toggleRoutePause);
 
         /* 这里用来决定摇杆类型 */
         if (sharedPreferences.getString("setting_joystick_type", "0").equals("0")) {
@@ -489,6 +491,9 @@ public class JoyStick extends View {
         if (mRockerView != null) {
             mRockerView.updateRouteDirection(bearing, moving);
         }
+        if (mButtonView != null) {
+            mButtonView.updateRouteState(moving);
+        }
 
         if (mMapLayout != null && mMapLayout.getParent() != null) {
             long now = System.currentTimeMillis();
@@ -496,6 +501,12 @@ public class JoyStick extends View {
                 mLastMapUpdateMs = now;
                 updateRouteMapPositionOnly();
             }
+        }
+    }
+
+    private void toggleRoutePause() {
+        if (isRouteMode && mListener != null) {
+            mListener.onRouteTogglePause();
         }
     }
 
@@ -562,6 +573,7 @@ public class JoyStick extends View {
         void onMoveInfo(double speed, double disLng, double disLat, double angle);
         void onPositionInfo(double lng, double lat, double alt);
         void onSpeedChanged(double speed);
+        void onRouteTogglePause();
     }
 
 

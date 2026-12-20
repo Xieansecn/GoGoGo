@@ -10,6 +10,7 @@ import com.yingsuo.gogogo.R;
 
 public class ButtonView extends LinearLayout {
     private ButtonViewClickListener mListener;
+    private Runnable mRouteTogglePauseListener;
     private boolean isRouteMode = false;
     private boolean isCenter = true;
     private ImageButton btnCenter;
@@ -59,6 +60,12 @@ public class ButtonView extends LinearLayout {
     private void initButtonView() {
         btnCenter = findViewById(R.id.btn_center);
         btnCenter.setOnClickListener(view -> {
+            if (isRouteMode) {
+                if (mRouteTogglePauseListener != null) {
+                    mRouteTogglePauseListener.run();
+                }
+                return;
+            }
             if (!isCenter) {
                 isCenter = true;
                 btnCenter.setImageResource(R.drawable.ic_lock_close);
@@ -458,11 +465,11 @@ public class ButtonView extends LinearLayout {
                 btn.setEnabled(false);
                 btn.setClickable(false);
             }
-            btnCenter.setImageResource(R.drawable.ic_route_cross_blue);
+            btnCenter.setImageResource(R.drawable.ic_route_play_blue);
             btnCenter.clearColorFilter();
             btnCenter.setAlpha(1.0f);
-            btnCenter.setEnabled(false);
-            btnCenter.setClickable(false);
+            btnCenter.setEnabled(true);
+            btnCenter.setClickable(true);
         } else {
             int blackColor = getResources().getColor(R.color.black, mContext.getTheme());
             for (ImageButton btn : dirButtons) {
@@ -484,8 +491,22 @@ public class ButtonView extends LinearLayout {
         }
     }
 
+    /**
+     * 轨迹模式下同步中心按钮的暂停/继续图标。
+     */
+    public void updateRouteState(boolean moving) {
+        if (!isRouteMode || btnCenter == null) {
+            return;
+        }
+        btnCenter.setImageResource(moving ? R.drawable.ic_route_pause_blue : R.drawable.ic_route_play_blue);
+    }
+
     public void setListener(ButtonViewClickListener mListener) {
         this.mListener = mListener;
+    }
+
+    public void setRouteTogglePauseListener(Runnable listener) {
+        this.mRouteTogglePauseListener = listener;
     }
 
     public interface ButtonViewClickListener {

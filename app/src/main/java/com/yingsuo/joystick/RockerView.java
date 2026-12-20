@@ -13,6 +13,7 @@ import android.graphics.drawable.VectorDrawable;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
@@ -42,8 +43,12 @@ public class RockerView extends View {
     private boolean isRouteMode = false;
     private float mLastRouteBearing = 0f;
     private boolean mLastRouteMoving = false;
+    private float mRouteDownX = 0f;
+    private float mRouteDownY = 0f;
+    private int mTouchSlopSq = 0;
 
     private RockerViewClickListener mListener;
+    private Runnable mRouteTogglePauseListener;
     private final Context mContext;
 
     private Rect srcRect = null;
@@ -76,6 +81,9 @@ public class RockerView extends View {
         innerIconPaint.setAlpha(200);
         innerIconPaint.setAntiAlias(true);
         innerIconPaint.setFilterBitmap(true);
+
+        int touchSlop = ViewConfiguration.get(mContext).getScaledTouchSlop();
+        mTouchSlopSq = touchSlop * touchSlop;
 
         isAuto = true;
         mRockerBitmap = scaleBitmap(getBitmap(getContext(), R.drawable.ic_lock_close));
@@ -131,6 +139,34 @@ public class RockerView extends View {
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (isRouteMode) {
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    isClick = true;
+                    mRouteDownX = event.getX();
+                    mRouteDownY = event.getY();
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (isClick) {
+                        float dx = event.getX() - mRouteDownX;
+                        float dy = event.getY() - mRouteDownY;
+                        if (dx * dx + dy * dy > mTouchSlopSq) {
+                            isClick = false;
+                        }
+                    }
+                    break;
+                case MotionEvent.ACTION_UP:
+                    if (isClick) {
+                        isClick = false;
+                        if (mRouteTogglePauseListener != null) {
+                            mRouteTogglePauseListener.run();
+                        }
+                        performClick();
+                    }
+                    break;
+                case MotionEvent.ACTION_CANCEL:
+                    isClick = false;
+                    break;
+            }
             return true;
         }
         switch (event.getAction()) {
@@ -250,7 +286,7 @@ public class RockerView extends View {
             innerCenterY = viewCenterY;
         }
         if (enabled) {
-            updateCenterIcon(R.drawable.ic_route_cross_blue);
+            updateCenterIcon(R.drawable.ic_route_play_blue);
         } else {
             updateCenterIcon(isAuto ? R.drawable.ic_lock_close : R.drawable.ic_lock_open);
         }
@@ -258,12 +294,19 @@ public class RockerView extends View {
     }
 
     /**
-     * 轨迹模式下根据真实方位角（正北 0°，顺时针 0~360°）映射摇杆偏移方向。
+     * 轨迹模式下根据真实方位角（正北 0°，顺时针 0~360°）映射摇杆偏移方向，并同步暂停/继续图标。
      */
     public void updateRouteDirection(float bearingDegrees, boolean moving) {
+        boolean movingChanged = mLastRouteMoving != moving;
         mLastRouteBearing = bearingDegrees;
         mLastRouteMoving = moving;
-        if (!isRouteMode || outerCircleRadius <= 0) {
+        if (!isRouteMode) {
+            return;
+        }
+        if (movingChanged) {
+            updateCenterIcon(moving ? R.drawable.ic_route_pause_blue : R.drawable.ic_route_play_blue);
+        }
+        if (outerCircleRadius <= 0) {
             return;
         }
         applyRouteCenterPosition(bearingDegrees, moving);
@@ -290,6 +333,10 @@ public class RockerView extends View {
 
     public void setListener(RockerViewClickListener mListener) {
         this.mListener = mListener;
+    }
+
+    public void setRouteTogglePauseListener(Runnable listener) {
+        this.mRouteTogglePauseListener = listener;
     }
 
     public interface RockerViewClickListener {
