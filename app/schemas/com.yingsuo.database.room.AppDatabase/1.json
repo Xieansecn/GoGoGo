@@ -1,0 +1,283 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "004fec27ccf0e85a186ebd6f5f05b3cd",
+    "entities": [
+      {
+        "tableName": "history_location",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT, `wgsLng` REAL NOT NULL, `wgsLat` REAL NOT NULL, `bdLng` REAL NOT NULL, `bdLat` REAL NOT NULL, `createdAtSec` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "wgsLng",
+            "columnName": "wgsLng",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wgsLat",
+            "columnName": "wgsLat",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bdLng",
+            "columnName": "bdLng",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bdLat",
+            "columnName": "bdLat",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtSec",
+            "columnName": "createdAtSec",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_history_location_createdAtSec",
+            "unique": false,
+            "columnNames": [
+              "createdAtSec"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_history_location_createdAtSec` ON `${TABLE_NAME}` (`createdAtSec`)"
+          }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "search_history",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `keyword` TEXT, `name` TEXT, `bdLng` REAL NOT NULL, `bdLat` REAL NOT NULL, `createdAtSec` INTEGER NOT NULL, `description` TEXT, `isLocation` INTEGER NOT NULL, `customLng` TEXT, `customLat` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "keyword",
+            "columnName": "keyword",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "bdLng",
+            "columnName": "bdLng",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bdLat",
+            "columnName": "bdLat",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtSec",
+            "columnName": "createdAtSec",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "description",
+            "columnName": "description",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "isLocation",
+            "columnName": "isLocation",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "customLng",
+            "columnName": "customLng",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "customLat",
+            "columnName": "customLat",
+            "affinity": "TEXT",
+            "notNull": false
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "route_library",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT, `pointsJson` TEXT, `pointCount` INTEGER NOT NULL, `totalDistanceM` REAL NOT NULL, `defaultSpeedM` REAL NOT NULL, `loopMode` TEXT, `createdAtSec` INTEGER NOT NULL, `updatedAtSec` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "pointsJson",
+            "columnName": "pointsJson",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "pointCount",
+            "columnName": "pointCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalDistanceM",
+            "columnName": "totalDistanceM",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "defaultSpeedM",
+            "columnName": "defaultSpeedM",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "loopMode",
+            "columnName": "loopMode",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "createdAtSec",
+            "columnName": "createdAtSec",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtSec",
+            "columnName": "updatedAtSec",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_route_library_updatedAtSec_id",
+            "unique": false,
+            "columnNames": [
+              "updatedAtSec",
+              "id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_route_library_updatedAtSec_id` ON `${TABLE_NAME}` (`updatedAtSec`, `id`)"
+          }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "migration_state",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`migrationKey` TEXT NOT NULL, `importedLocationCount` INTEGER NOT NULL, `importedSearchCount` INTEGER NOT NULL, `importedRouteCount` INTEGER NOT NULL, `skippedRouteCount` INTEGER NOT NULL, `completedAtMs` INTEGER NOT NULL, PRIMARY KEY(`migrationKey`))",
+        "fields": [
+          {
+            "fieldPath": "migrationKey",
+            "columnName": "migrationKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "importedLocationCount",
+            "columnName": "importedLocationCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "importedSearchCount",
+            "columnName": "importedSearchCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "importedRouteCount",
+            "columnName": "importedRouteCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "skippedRouteCount",
+            "columnName": "skippedRouteCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "completedAtMs",
+            "columnName": "completedAtMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "migrationKey"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '004fec27ccf0e85a186ebd6f5f05b3cd')"
+    ]
+  }
+}

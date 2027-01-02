@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <color name="ui_brand_primary">@color/colorPrimary</color>
+    <color name="ui_brand_accent">@color/colorAccent</color>
+    <color name="ui_on_brand">@color/white</color>
+
+    <color name="ui_text_primary">@color/darkslategray</color>
+    <color name="ui_icon_accent">@color/colorAccent</color>
+    <color name="ui_map_type_text">#00796B</color>
+    <color name="ui_accent_info">#1E88E5</color>
+
+    <color name="ui_map_route_preview_line">#FF64B5F6</color>
+    <color name="ui_map_route_line">#FF1E88E5</color>
+    <color name="ui_map_route_marker">#FF00897B</color>
+    <color name="ui_map_route_closing_line">#FF00897B</color>
+
+    <color name="ui_overlay_panel_bg">#F5FFFFFF</color>
+    <color name="ui_search_panel_bg">#DDFFFFFF</color>
+
+    <color name="ui_capsule_btn_primary">#FF00897B</color>
+    <color name="ui_capsule_btn_stop">#FFE53935</color>
+    <color name="ui_capsule_btn_disabled">#809E9E9E</color>
+    <color name="ui_capsule_btn_ripple">#40FFFFFF</color>
+
+    <color name="ui_speed_item_ripple">#2200897B</color>
+    <color name="ui_ripple_highlight">#C8C9CA</color>
+
+    <dimen name="ui_space_1dp">1dp</dimen>
+    <dimen name="ui_space_2dp">2dp</dimen>
+    <dimen name="ui_space_3dp">3dp</dimen>
+    <dimen name="ui_space_4dp">4dp</dimen>
+    <dimen name="ui_space_6dp">6dp</dimen>
+    <dimen name="ui_space_8dp">8dp</dimen>
+    <dimen name="ui_space_10dp">10dp</dimen>
+    <dimen name="ui_space_12dp">12dp</dimen>
+    <dimen name="ui_space_14dp">14dp</dimen>
+    <dimen name="ui_space_22dp">22dp</dimen>
+
+    <dimen name="ui_overlay_elevation">6dp</dimen>
+    <dimen name="ui_fab_pressed_elevation">12dp</dimen>
+    <dimen name="ui_fab_border_width">0dp</dimen>
+
+    <dimen name="ui_map_type_width">92dp</dimen>
+    <dimen name="ui_map_type_min_height">48dp</dimen>
+
+    <dimen name="ui_tool_button_size">48dp</dimen>
+
+    <dimen name="ui_crosshair_size">44dp</dimen>
+    <dimen name="ui_fab_size">48dp</dimen>
+    <dimen name="ui_fab_icon_size">22dp</dimen>
+    <dimen name="ui_speed_icon_size">20dp</dimen>
+    <dimen name="ui_speed_text_width">64dp</dimen>
+    <dimen name="ui_capsule_button_height">46dp</dimen>
+
+    <dimen name="ui_main_fab_margin_start">30dp</dimen>
+    <dimen name="ui_main_fab_margin_bottom">80dp</dimen>
+
+    <dimen name="ui_radius_overlay">16dp</dimen>
+    <dimen name="ui_radius_capsule">20dp</dimen>
+    <dimen name="ui_radius_pill">23dp</dimen>
+    <dimen name="ui_radius_speed_item">12dp</dimen>
+    <dimen name="ui_radius_ripple">14dp</dimen>
+
+    <dimen name="ui_text_micro">10sp</dimen>
+    <dimen name="ui_text_caption">11sp</dimen>
+    <dimen name="ui_text_label">12sp</dimen>
+    <dimen name="ui_text_body">13sp</dimen>
+    <dimen name="ui_text_button">15sp</dimen>
+
+</resources>
